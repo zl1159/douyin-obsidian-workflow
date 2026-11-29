@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点赞视频整理 · Obsidian 导出</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #eef3f2; color: #142e29; font: 16px/1.6 system-ui, sans-serif }
+main { max-width: 880px; margin: 8vh auto; padding: clamp(22px, 5vw, 50px); background: white; border: 1px solid #ccdcd6; border-radius: 20px }
+h1 { font-size: clamp(28px, 6vw, 48px); line-height: 1.12; margin: 0 }
+p { color: #425b54 }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 }
+button { padding: 10px 16px; border: 1px solid #2c6155; background: white; color: #184a3d; border-radius: 8px; cursor: pointer; font: inherit }
+button.primary { background: #13574a; color: white }
+button:disabled { opacity: .45; cursor: default }
+ul { padding-left: 24px; overflow-wrap: anywhere }
+small { color: #425b54 }
+</style>
+<main>
+<h1>点赞视频整理</h1>
+<p>导入 Edge 点赞整理扩展导出的 JSON，去掉重复记录，再按分类导出一份可直接放进 Obsidian 的 Markdown。文件仅在浏览器中处理。</p>
+<div class="actions">
+  <button class="primary" id="sample">试用样例</button>
+  <button id="import">导入 JSON</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <button id="download" disabled>下载 Markdown</button>
+</div>
+<p id="status" role="status">先试用样例，或选择自己的备份。</p>
+<ul id="preview"></ul>
+<small>导出保留标题、分类和来源。有现成摘要时一并写入。原视频核实和定时同步由原工作流负责。</small>
+</main>
+<script>
+const sample = [
+  { id: 'a', title: 'Excel 表格去重', category: '办公', summary: '使用唯一字段识别重复记录。' },
+  { id: 'a', title: 'Excel 表格去重', category: '办公' },
+  { id: 'b', title: '用索引整理笔记', category: '知识管理', summary: '在 Obsidian 中用索引连接常用资料。' },
+  { id: 'c', title: 'AI 辅助 PPT 设计', category: '设计' }
+];
+const get = id => document.getElementById(id);
+const status = get('status'), preview = get('preview'), download = get('download');
+let groups = new Map();
+const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+const escapeMarkdown = value => [...value].map(c => '\\`*_{}[]<>()#+-.!|~'.includes(c) ? '\\' + c : c).join('');
+function ingest(payload) {
+  const records = Array.isArray(payload) ? payload : payload?.videos;
+  if (!Array.isArray(records)) throw new Error('找不到视频列表。请选择点赞整理扩展导出的 JSON。');
+  const seen = new Set();
+  let invalid = 0;
+  const nextGroups = new Map();
+  for (const record of records) {
+    const id = clean(record?.id);
+    if (!id || (typeof record.id === 'number' && !Number.isSafeInteger(record.id))) { invalid++; continue; }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const category = clean(record.primaryCategory || record.category) || '未分类';
+    const title = clean(record.title) || '未命名视频';
+    let url = '';
+    try {
+      const candidate = new URL(record.url || record.source);
+      if (candidate.protocol === 'https:' && (candidate.hostname === 'douyin.com' || candidate.hostname.endsWith('.douyin.com'))) url = candidate.href;
+    } catch {}
+    if (!nextGroups.has(category)) nextGroups.set(category, []);
+    nextGroups.get(category).push({ title, url, summary: clean(record.summary) });
+  }
+  groups = nextGroups;
+  const rows = [];
+  for (const [category, videos] of groups) {
+    for (const video of videos.slice(0, Math.min(12 - rows.length, 3))) {
+      const row = document.createElement('li');
+      row.textContent = category + ' · ' + video.title;
+      rows.push(row);
+    }
+    if (rows.length === 12) break;
+  }
+  preview.replaceChildren(...rows);
+  status.textContent = '读取 ' + records.length + ' 条，保留 ' + seen.size + ' 条，去掉重复 ' + (records.length - seen.size - invalid) + ' 条，跳过无效 ' + invalid + ' 条。' + (seen.size > rows.length ? ' 下方为部分预览。' : '');
+  download.disabled = !seen.size;
+}
+get('sample').onclick = () => ingest(sample);
+get('import').onclick = () => get('file').click();
+get('file').onchange = async event => {
+  const [file] = event.target.files;
+  if (!file) return;
+  try { ingest(JSON.parse((await file.text()).replace(/^\uFEFF/, ''))); }
+  catch (error) {
+    groups.clear();
+    preview.replaceChildren();
+    download.disabled = true;
+    status.textContent = error instanceof SyntaxError ? '文件不是有效的 JSON，请重新选择。' : error.message;
+  } finally { event.target.value = ''; }
+};
+download.onclick = () => {
+  const lines = ['# 抖音点赞视频', ''];
+  for (const [category, videos] of groups) {
+    lines.push('## ' + escapeMarkdown(category), '');
+    for (const { title, url, summary } of videos) {
+      const label = escapeMarkdown(title);
+      lines.push('- ' + (url ? '[' + label + '](<' + url + '>)' : label) + (summary ? ' — ' + escapeMarkdown(summary) : ''));
+    }
+    lines.push('');
+  }
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '抖音点赞视频.md';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+</script>
+</html>
