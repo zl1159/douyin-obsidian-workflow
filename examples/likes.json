@@ -1,0 +1,42 @@
+[
+  {
+    "id": "demo-01",
+    "title": "表格去重演示",
+    "category": "知识",
+    "likes": 140,
+    "summary": "按唯一标识合并重复的表格记录。",
+    "source": "https://example.com/videos/demo-01"
+  },
+  {
+    "id": "demo-01",
+    "title": "表格去重演示",
+    "category": "知识",
+    "likes": 140,
+    "summary": "按唯一标识合并重复的表格记录。",
+    "source": "https://example.com/videos/demo-01"
+  },
+  {
+    "id": "demo-02",
+    "title": "城市散步",
+    "category": "其他",
+    "likes": 310,
+    "summary": "记录一段城市步行路线。",
+    "source": "https://example.com/videos/demo-02"
+  },
+  {
+    "id": "demo-03",
+    "title": "知识库索引教程",
+    "category": "知识",
+    "likes": 80,
+    "summary": "通过索引将相关笔记连接起来。",
+    "source": "https://example.com/videos/demo-03"
+  },
+  {
+    "id": "demo-04",
+    "title": "待核实条目",
+    "category": "知识",
+    "likes": 500,
+    "summary": "",
+    "source": "https://example.com/videos/demo-04"
+  }
+]
